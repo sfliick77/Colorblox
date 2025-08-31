@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ColorBlox 3D - Velocidade Corrigida</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            font-family: 'Arial Rounded MT Bold', 'Arial', sans-serif;
+            background: #000;
+            color: white;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #canvas {
+            display: block;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+        }
+        
+        #score {
+            font-size: 24px;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 10px;
+        }
+        
+        #current-color {
+            width: 100px;
+            height: 100px;
+            border-radius: 15px;
+            border: 4px solid white;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
+            margin-bottom: 15px;
+            transition: background 0.3s;
+        }
+        
+        #controls {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 300px;
+        }
+        
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+        
+        h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            color: #ffde59;
+            text-shadow: 0 0 10px rgba(255, 222, 89, 0.7);
+        }
+        
+        h2 {
+            font-size: 28px;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 80%;
+        }
+        
+        .instructions {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            max-width: 500px;
+        }
+        
+        .key {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 5px 10px;
+            border-radius: 5px;
+            margin: 0 3px;
+        }
+        
+        #start-button {
+            background: #ffde59;
+            color: #1a1a2e;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            font-weight: bold;
+        }
+        
+        #start-button:hover {
+            background: #ffc800;
+            transform: scale(1.05);
+        }
+        
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+        }
+        
+        #restart-button {
+            background: #ff5252;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            font-weight: bold;
+            margin-top: 30px;
+        }
+        
+        #restart-button:hover {
+            background: #ff0000;
+            transform: scale(1.05);
+        }
+        
+        #timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 24px;
+            z-index: 10;
+        }
+
+        .warning {
+            color: #ff5252;
+            font-weight: bold;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .points-info {
+            color: #ffde59;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="canvas"></canvas>
+        
+        <div id="ui">
+            <div id="score">Pontuação: <span id="score-value">0</span></div>
+            <div id="current-color"></div>
+            <div id="controls">
+                <p>⯅ Movimentar: WASD ou Setas</p>
+                <p>⯅ Pular: Barra de Espaço</p>
+                <p class="points-info">+2 pontos por segundo na plataforma correta</p>
+            </div>
+        </div>
+        
+        <div id="timer">Próxima mudança: <span id="time-left">10</span>s</div>
+        
+        <div id="start-screen">
+            <h1>COLORBLOX 3D</h1>
+            <h2>Fique na plataforma com a mesma cor do indicador!</h2>
+            
+            <div class="instructions">
+                <p>⯅ Um quadrado colorido aparecerá na sua tela</p>
+                <p>⯅ Você precisa ficar na plataforma com a COR CORRESPONDENTE</p>
+                <p>⯅ A cada 10 segundos, todas as plataformas EXCETO a cor indicada desaparecerão!</p>
+                <p>⯅ Use <span class="key">WASD</span> ou <span class="key">SETAS</span> para se mover</p>
+                <p>⯅ Pressione <span class="key">ESPAÇO</span> para pular</p>
+                <p class="warning">⯅ Você perde se não estiver na plataforma correta quando o tempo acabar!</p>
+                <p class="points-info">⯅ Ganha 2 pontos por segundo quando está na plataforma correta</p>
+            </div>
+            
+            <button id="start-button">JOGAR</button>
+        </div>
+        
+        <div id="game-over">
+            <h1>FIM DE JOGO!</h1>
+            <h2>Sua pontuação: <span id="final-score">0</span></h2>
+            <button id="restart-button">JOGAR NOVAMENTE</button>
+        </div>
+        
+        <audio id="bg-music" loop>
+            <source src="https://github.com/sfliick77/Relaxed-scene/raw/main/Relaxed%20Scene(MP3_160K).mp3" type="audio/mpeg">
+        </audio>
+        
+        <!-- Efeitos sonoros -->
+        <audio id="platform-sound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.mp3"></audio>
+        <audio id="game-over-sound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-retro-game-over-213.mp3"></audio>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+    <script>
+        // Cores disponíveis para as plataformas
+        const colors = [
+            0xff0000, // Vermelho
+            0x00ff00, // Verde
+            0x0000ff, // Azul
+            0xffff00, // Amarelo
+            0xff00ff, // Magenta
+            0x00ffff  // Ciano
+        ];
+        
+        // Variáveis do jogo
+        let scene, camera, renderer;
+        let player, platforms = [];
+        let currentColor = 0;
+        let score = 0;
+        let gameStarted = false;
+        let gameOver = false;
+        let countdownTimer = 10;
+        let timerInterval = null;
+        let playerStartPosition = new THREE.Vector3(0, 2.5, 0);
+        let lastDirection = new THREE.Vector3();
+        let pointsInterval = null;
+        let isOnCorrectPlatform = false;
+        
+        // Elementos da UI
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over');
+        const startButton = document.getElementById('start-button');
+        const restartButton = document.getElementById('restart-button');
+        const scoreValue = document.getElementById('score-value');
+        const finalScore = document.getElementById('final-score');
+        const currentColorDisplay = document.getElementById('current-color');
+        const timeLeftDisplay = document.getElementById('time-left');
+        const bgMusic = document.getElementById('bg-music');
+        const platformSound = document.getElementById('platform-sound');
+        const gameOverSound = document.getElementById('game-over-sound');
+        
+        // Estado das teclas (agora como variável global)
+        const keyState = {};
+        
+        // Inicializar o jogo
+        function init() {
+            // Configurar a cena
+            scene = new THREE.Scene();
+            
+            // Carregar o céu
+            const textureLoader = new THREE.TextureLoader();
+            textureLoader.load('https://raw.githubusercontent.com/sfliick77/Background-c-u/main/277fba7bc86484d9f6cf37c87ee44de2.jpg', function(texture) {
+                scene.background = texture;
+            });
+            
+            // Configurar a câmera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 10);
+            
+            // Configurar o renderizador
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            // Adicionar iluminação
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 7);
+            scene.add(directionalLight);
+            
+            // Criar o jogador (boneco estilo Roblox)
+            createRobloxCharacter();
+            
+            // Criar plataformas iniciais - todas coladas formando um chão contínuo
+            createPlatformGrid();
+            
+            // Atualizar a cor atual
+            updateCurrentColor();
+            
+            // Adicionar event listeners
+            window.addEventListener('resize', onWindowResize);
+            startButton.addEventListener('click', startGame);
+            restartButton.addEventListener('click', restartGame);
+            
+            // Iniciar a animação
+            animate();
+        }
+        
+        // Criar personagem estilo Roblox
+        function createRobloxCharacter() {
+            // Grupo para o personagem
+            player = new THREE.Group();
+            
+            // Corpo (parte principal) - AMARELO CLARO
+            const bodyGeometry = new THREE.BoxGeometry(0.8, 1.2, 0.4);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xffeb3b });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.6;
+            player.add(body);
+            
+            // Cabeça - AMARELO CLARO
+            const headGeometry = new THREE.BoxGeometry(0.7, 0.7, 0.7);
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0xffeb3b });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 1.6;
+            player.add(head);
+            
+            // Braços - AMARELO CLARO
+            const armGeometry = new THREE.BoxGeometry(0.3, 0.8, 0.3);
+            const armMaterial = new THREE.MeshStandardMaterial({ color: 0xffeb3b });
+            
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(-0.55, 0.8, 0);
+            player.add(leftArm);
+            
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(0.55, 0.8, 0);
+            player.add(rightArm);
+            
+            // Pernas - AMARELO CLARO
+            const legGeometry = new THREE.BoxGeometry(0.35, 0.8, 0.35);
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0xffd54f });
+            
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.25, 0, 0);
+            player.add(leftLeg);
+            
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.25, 0, 0);
+            player.add(rightLeg);
+            
+            // Posicionar o jogador
+            player.position.copy(playerStartPosition);
+            scene.add(player);
+            
+            // Adicionar dados do jogador
+            player.userData = {
+                velocityY: 0,
+                onGround: false,
+                body: body,
+                head: head,
+                rotationTarget: new THREE.Quaternion(),
+                rotationSpeed: 0.1
+            };
+        }
+        
+        // Criar grade de plataformas coladas
+        function createPlatformGrid() {
+            const gridSize = 7;
+            const spacing = 2.8;
+            
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    const x = (i - Math.floor(gridSize / 2)) * spacing;
+                    const z = (j - Math.floor(gridSize / 2)) * spacing;
+                    const colorIndex = Math.floor(Math.random() * colors.length);
+                    createPlatform(x, 0, z, 3, 3, colors[colorIndex]);
+                }
+            }
+        }
+        
+        // Criar uma plataforma
+        function createPlatform(x, y, z, width, depth, color) {
+            const geometry = new THREE.BoxGeometry(width, 0.5, depth);
+            const material = new THREE.MeshStandardMaterial({ color: color });
+            const platform = new THREE.Mesh(geometry, material);
+            platform.position.set(x, y, z);
+            platform.userData = {
+                color: color,
+                originalColor: color,
+                markedForRemoval: false
+            };
+            scene.add(platform);
+            platforms.push(platform);
+            return platform;
+        }
+        
+        // Atualizar a cor atual
+        function updateCurrentColor() {
+            currentColor = colors[Math.floor(Math.random() * colors.length)];
+            currentColorDisplay.style.backgroundColor = `#${currentColor.toString(16).padStart(6, '0')}`;
+        }
+        
+        // Iniciar temporizador para desaparecer plataformas
+        function startPlatformTimer() {
+            countdownTimer = 10;
+            timeLeftDisplay.textContent = '10';
+            
+            // Atualizar o temporizador na tela
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                countdownTimer -= 1;
+                timeLeftDisplay.textContent = countdownTimer;
+                
+                if (countdownTimer <= 0) {
+                    // Verificar se o jogador está na plataforma correta
+                    if (!isOnCorrectPlatform) {
+                        endGame();
+                        return;
+                    }
+                    
+                    // Fazer todas as plataformas da cor errada desaparecerem
+                    platforms.forEach(platform => {
+                        if (platform.userData.color !== currentColor) {
+                            platform.userData.markedForRemoval = true;
+                            scene.remove(platform);
+                        }
+                    });
+                    
+                    // Atualizar a lista de plataformas (manter apenas as da cor correta)
+                    platforms = platforms.filter(platform => !platform.userData.markedForRemoval);
+                    
+                    // Gerar nova cor e recriar plataformas
+                    updateCurrentColor();
+                    createPlatformGrid();
+                    
+                    // Reiniciar o temporizador
+                    countdownTimer = 10;
+                    timeLeftDisplay.textContent = '10';
+                }
+            }, 1000);
+        }
+        
+        // Verificar colisões e adicionar pontos
+        function checkCollisions() {
+            isOnCorrectPlatform = false;
+            
+            for (let i = 0; i < platforms.length; i++) {
+                const platform = platforms[i];
+                const platformPosition = platform.position;
+                const platformWidth = platform.geometry.parameters.width;
+                const platformDepth = platform.geometry.parameters.depth;
+                
+                // Verificar se o jogador está em cima da plataforma
+                if (
+                    player.position.x > platformPosition.x - platformWidth / 2 &&
+                    player.position.x < platformPosition.x + platformWidth / 2 &&
+                    player.position.z > platformPosition.z - platformDepth / 2 &&
+                    player.position.z < platformPosition.z + platformDepth / 2 &&
+                    player.position.y > platformPosition.y &&
+                    player.position.y < platformPosition.y + 1
+                ) {
+                    // Verificar se a cor corresponde
+                    if (platform.userData.color === currentColor) {
+                        isOnCorrectPlatform = true;
+                    }
+                    break;
+                }
+            }
+        }
+        
+        // Sistema de pontuação
+        function startPointsSystem() {
+            if (pointsInterval) clearInterval(pointsInterval);
+            
+            pointsInterval = setInterval(() => {
+                if (isOnCorrectPlatform && gameStarted && !gameOver) {
+                    score += 2;
+                    scoreValue.textContent = score;
+                    
+                    // Tocar som de ponto
+                    platformSound.currentTime = 0;
+                    platformSound.volume = 0.3;
+                    platformSound.play();
+                }
+            }, 1000);
+        }
+        
+        // Rotacionar o personagem na direção do movimento
+        function rotatePlayerToMovement(direction) {
+            if (direction.length() > 0.1) {
+                // Calcular o ângulo de rotação com base na direção
+                const angle = Math.atan2(direction.x, direction.z);
+                
+                // Criar um quaternion para a rotação alvo
+                const targetQuaternion = new THREE.Quaternion();
+                targetQuaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+                
+                // Aplicar rotação suave
+                player.quaternion.slerp(targetQuaternion, player.userData.rotationSpeed);
+                
+                // Atualizar a última direção
+                lastDirection.copy(direction);
+            }
+        }
+        
+        // Manipular teclas pressionadas
+        function handleKeyDown(event) {
+            if (!gameStarted || gameOver) return;
+            
+            if (event.code === 'Space' || event.key === ' ') {
+                // Pular apenas se estiver no chão
+                if (player.userData.onGround) {
+                    player.userData.velocityY = 0.15;
+                }
+            }
+        }
+        
+        // Iniciar o jogo
+        function startGame() {
+            startScreen.style.display = 'none';
+            gameStarted = true;
+            
+            // Iniciar música
+            bgMusic.volume = 0.4;
+            bgMusic.play();
+            
+            // Iniciar temporizador das plataformas
+            startPlatformTimer();
+            
+            // Iniciar sistema de pontuação
+            startPointsSystem();
+            
+            // Adicionar listener para pulo
+            window.addEventListener('keydown', handleKeyDown);
+        }
+        
+        // Finalizar o jogo
+        function endGame() {
+            gameOver = true;
+            finalScore.textContent = score;
+            gameOverScreen.style.display = 'flex';
+            
+            // Tocar som de game over
+            gameOverSound.play();
+            
+            // Parar música
+            bgMusic.pause();
+            
+            // Parar temporizador
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            
+            // Parar sistema de pontuação
+            if (pointsInterval) {
+                clearInterval(pointsInterval);
+            }
+        }
+        
+        // Reiniciar o jogo
+        function restartGame() {
+            // Resetar todas as teclas para evitar problemas de velocidade
+            for (let key in keyState) {
+                keyState[key] = false;
+            }
+            
+            gameOverScreen.style.display = 'none';
+            gameOver = false;
+            score = 0;
+            scoreValue.textContent = '0';
+            timeLeftDisplay.textContent = '10';
+            
+            // Parar temporizador
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            
+            // Parar sistema de pontuação
+            if (pointsInterval) {
+                clearInterval(pointsInterval);
+            }
+            
+            // Limpar cena
+            while (scene.children.length > 0) {
+                scene.remove(scene.children[0]);
+            }
+            
+            // Recriar elementos
+            init();
+            startGame();
+        }
+        
+        // Ajustar tamanho da janela
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Animação do jogo
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (gameStarted && !gameOver) {
+                // Calcular direção do movimento
+                const direction = new THREE.Vector3();
+                
+                if (keyState['ArrowLeft'] || keyState['a']) direction.x -= 1;
+                if (keyState['ArrowRight'] || keyState['d']) direction.x += 1;
+                if (keyState['ArrowUp'] || keyState['w']) direction.z -= 1;
+                if (keyState['ArrowDown'] || keyState['s']) direction.z += 1;
+                
+                // Normalizar a direção para movimento diagonal não ser mais rápido
+                direction.normalize();
+                
+                // Rotacionar o personagem na direção do movimento
+                if (direction.length() > 0.1) {
+                    rotatePlayerToMovement(direction);
+                }
+                
+                // Aplicar movimento
+                player.position.x += direction.x * 0.1;
+                player.position.z += direction.z * 0.1;
+                
+                // Aplicar gravidade
+                player.position.y += player.userData.velocityY;
+                player.userData.velocityY -= 0.01;
+                
+                // Verificar se o jogador está no chão
+                let onGround = false;
+                for (const platform of platforms) {
+                    const platformPosition = platform.position;
+                    const platformWidth = platform.geometry.parameters.width;
+                    const platformDepth = platform.geometry.parameters.depth;
+                    
+                    if (
+                        player.position.x > platformPosition.x - platformWidth / 2 &&
+                        player.position.x < platformPosition.x + platformWidth / 2 &&
+                        player.position.z > platformPosition.z - platformDepth / 2 &&
+                        player.position.z < platformPosition.z + platformDepth / 2 &&
+                        player.position.y <= platformPosition.y + 0.5 &&
+                        player.position.y >= platformPosition.y
+                    ) {
+                        onGround = true;
+                        player.position.y = platformPosition.y + 0.5;
+                        player.userData.velocityY = 0;
+                        break;
+                    }
+                }
+                
+                player.userData.onGround = onGround;
+                
+                // Verificar colisões com plataformas
+                checkCollisions();
+                
+                // Atualizar posição da câmera
+                camera.position.x = player.position.x;
+                camera.position.y = player.position.y + 5;
+                camera.position.z = player.position.z + 10;
+                camera.lookAt(player.position.x, player.position.y, player.position.z);
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Estado das teclas (agora como variável global)
+        window.addEventListener('keydown', (e) => {
+            keyState[e.key] = true;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keyState[e.key] = false;
+        });
+        
+        // Inicializar o jogo quando a página carregar
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
